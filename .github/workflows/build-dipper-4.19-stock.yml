@@ -47,7 +47,7 @@ jobs:
           set -euxo pipefail
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             vendor/sdm845-perf_defconfig
-          scripts/kconfig/merge_config.sh -m out/.config \
+          scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/xiaomi/sdm845-common.config \
             arch/arm64/configs/vendor/xiaomi/dipper.config
           # First stock boot test: keep the old kernel simple; disable
