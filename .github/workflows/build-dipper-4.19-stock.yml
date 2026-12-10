@@ -18,8 +18,6 @@ jobs:
     name: dipper / 4.19 stock
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    env:
-      OUT: ${{ runner.temp }}/kout
 
     steps:
       - name: Checkout
@@ -47,56 +45,57 @@ jobs:
       - name: Configure stock dipper config
         run: |
           set -euxo pipefail
-          make O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             vendor/sdm845-perf_defconfig
-          scripts/kconfig/merge_config.sh -m "$OUT/.config" \
+          scripts/kconfig/merge_config.sh -m out/.config \
             arch/arm64/configs/vendor/xiaomi/sdm845-common.config \
             arch/arm64/configs/vendor/xiaomi/dipper.config
           # First stock boot test: keep the old kernel simple; disable
           # LTO/CFI so the build does not depend on an exact old Clang.
-          scripts/config --file "$OUT/.config" \
+          scripts/config --file out/.config \
             -d LTO_CLANG \
             -d CFI_CLANG \
             --set-str LOCALVERSION "-4.19-stock"
-          make O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             olddefconfig
 
-          # Keep the source tree clean; O= is outside the checkout.
+          # Remove generated files only if the defconfig step left them
+          # in the source root; the actual build output stays in out/.
           rm -rf .config include/config
 
           echo "--- key config ---"
-          grep -E '^CONFIG_(MACH_XIAOMI_E1N|MACH_XIAOMI_SDM845|PSTORE_RAM|QCA_CLD_WLAN|TOUCHSCREEN_ST_FTS_V521|BUILD_ARM64_APPENDED_DTB_IMAGE)=' "$OUT/.config" || true
+          grep -E '^CONFIG_(MACH_XIAOMI_E1N|MACH_XIAOMI_SDM845|PSTORE_RAM|QCA_CLD_WLAN|TOUCHSCREEN_ST_FTS_V521|BUILD_ARM64_APPENDED_DTB_IMAGE)=' out/.config || true
           echo "--- LTO/CFI ---"
-          grep -E '^CONFIG_(LTO|CFI)' "$OUT/.config" || true
+          grep -E '^CONFIG_(LTO|CFI)' out/.config || true
 
       - name: Build DTBs
         run: |
           set -o pipefail
-          make O="$OUT" ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
             -j"$(nproc)" dtbs 2>&1 | tee build-dtbs.log
 
       - name: Build kernel
         run: |
           set -o pipefail
-          make O="$OUT" ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
             -j"$(nproc)" Image.gz-dtb 2>&1 | tee build-kernel.log
 
       - name: Verify build outputs
         run: |
           set -euxo pipefail
-          test -s "$OUT/arch/arm64/boot/Image.gz-dtb"
-          test "$(find "$OUT/arch/arm64/boot/dts/xiaomi/dipper" -name '*.dtb' | wc -l)" -ge 12
-          ls -lh "$OUT/arch/arm64/boot/Image.gz-dtb"
-          find "$OUT/arch/arm64/boot/dts/xiaomi/dipper" -name '*.dtb' -printf '%f\n' | sort
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          test "$(find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' | wc -l)" -ge 12
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
+          find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' -printf '%f\n' | sort
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
         with:
           name: dipper-4.19.325-stock
           path: |
-            ${{ env.OUT }}/arch/arm64/boot/Image.gz-dtb
-            ${{ env.OUT }}/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
-            ${{ env.OUT }}/.config
+            out/arch/arm64/boot/Image.gz-dtb
+            out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
+            out/.config
             build-dtbs.log
             build-kernel.log
           if-no-files-found: error
