@@ -86,6 +86,15 @@ jobs:
           set -euxo pipefail
           test -s out/arch/arm64/boot/Image.gz-dtb
           test "$(find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' | wc -l)" -ge 12
+          grep -q '^CONFIG_PSTORE_RAM=y' out/.config
+          for dtb in out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb; do
+            strings "$dtb" | grep -q 'ramoops@b0000000' || {
+              echo "missing ramoops node: $dtb"
+              exit 1
+            }
+          done
+          strings out/arch/arm64/boot/Image.gz-dtb | grep -q 'ramoops@b0000000'
+          cp out/.config config-4.19-stock.txt
           ls -lh out/arch/arm64/boot/Image.gz-dtb
           find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' -printf '%f\n' | sort
 
@@ -97,6 +106,7 @@ jobs:
             out/arch/arm64/boot/Image.gz-dtb
             out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
             out/.config
+            config-4.19-stock.txt
             build-dtbs.log
             build-kernel.log
           if-no-files-found: error
