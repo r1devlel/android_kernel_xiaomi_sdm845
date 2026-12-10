@@ -45,7 +45,8 @@ jobs:
       - name: Configure stock dipper config
         run: |
           set -euxo pipefail
-          make O=out ARCH=arm64 vendor/sdm845-perf_defconfig
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+            vendor/sdm845-perf_defconfig
           scripts/kconfig/merge_config.sh -m out/.config \
             arch/arm64/configs/vendor/xiaomi/sdm845-common.config \
             arch/arm64/configs/vendor/xiaomi/dipper.config
@@ -55,7 +56,8 @@ jobs:
             -d LTO_CLANG \
             -d CFI_CLANG \
             --set-str LOCALVERSION "-4.19-stock"
-          make O=out ARCH=arm64 olddefconfig
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+            olddefconfig
 
           echo "--- key config ---"
           grep -E '^CONFIG_(MACH_XIAOMI_E1N|MACH_XIAOMI_SDM845|PSTORE_RAM|QCA_CLD_WLAN|TOUCHSCREEN_ST_FTS_V521|BUILD_ARM64_APPENDED_DTB_IMAGE)=' out/.config || true
