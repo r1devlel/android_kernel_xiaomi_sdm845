@@ -1,0 +1,95 @@
+name: Build dipper 4.19 stock
+
+on:
+  push:
+    branches:
+      - dipper-4.19-stock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dipper-4.19-stock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: dipper / 4.19 stock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates clang cpio \
+            device-tree-compiler flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi git libelf-dev liblz4-dev \
+            libncurses-dev libssl-dev libzstd-dev lld llvm make \
+            pkg-config python3 rsync wget xz-utils zip zlib1g-dev zstd
+
+      - name: Verify toolchain
+        run: |
+          clang --version
+          ld.lld --version
+          aarch64-linux-gnu-gcc --version | head -1
+          aarch64-linux-gnu-as --version | head -1
+
+      - name: Configure stock dipper config
+        run: |
+          set -euxo pipefail
+          make O=out ARCH=arm64 vendor/sdm845-perf_defconfig
+          scripts/kconfig/merge_config.sh -m out/.config \
+            arch/arm64/configs/vendor/xiaomi/sdm845-common.config \
+            arch/arm64/configs/vendor/xiaomi/dipper.config
+          # First stock boot test: keep the old kernel simple; disable
+          # LTO/CFI so the build does not depend on an exact old Clang.
+          scripts/config --file out/.config \
+            -d LTO_CLANG \
+            -d CFI_CLANG \
+            --set-str LOCALVERSION "-4.19-stock"
+          make O=out ARCH=arm64 olddefconfig
+
+          echo "--- key config ---"
+          grep -E '^CONFIG_(MACH_XIAOMI_E1N|MACH_XIAOMI_SDM845|PSTORE_RAM|QCA_CLD_WLAN|TOUCHSCREEN_ST_FTS_V521|BUILD_ARM64_APPENDED_DTB_IMAGE)=' out/.config || true
+          echo "--- LTO/CFI ---"
+          grep -E '^CONFIG_(LTO|CFI)' out/.config || true
+
+      - name: Build DTBs
+        run: |
+          set -o pipefail
+          make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
+            -j"$(nproc)" dtbs 2>&1 | tee build-dtbs.log
+
+      - name: Build kernel
+        run: |
+          set -o pipefail
+          make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
+            -j"$(nproc)" Image.gz-dtb 2>&1 | tee build-kernel.log
+
+      - name: Verify build outputs
+        run: |
+          set -euxo pipefail
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          test "$(find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' | wc -l)" -ge 12
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
+          find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' -printf '%f\n' | sort
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dipper-4.19.325-stock
+          path: |
+            out/arch/arm64/boot/Image.gz-dtb
+            out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
+            out/.config
+            build-dtbs.log
+            build-kernel.log
+          if-no-files-found: error
