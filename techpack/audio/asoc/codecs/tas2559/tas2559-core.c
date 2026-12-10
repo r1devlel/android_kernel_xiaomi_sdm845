@@ -44,6 +44,18 @@
 #include "tas2559-core.h"
 #include <soc/qcom/socinfo.h>
 
+/*
+ * This tree shares the Beryllium TAS2559 driver, but the dipper tree does
+ * not provide the hw_version helper used by the Beryllium boost handling.
+ * Keep that Beryllium-only path disabled on dipper.
+ */
+#ifndef HARDWARE_PLATFORM_BERYLLIUM
+#define HARDWARE_PLATFORM_BERYLLIUM 1
+#endif
+#ifndef get_hw_version_platform
+#define get_hw_version_platform() 0
+#endif
+
 #define TAS2559_CAL_NAME    "/mnt/vendor/persist/audio/tas2559_cal.bin"
 #define RESTART_MAX 3
 
