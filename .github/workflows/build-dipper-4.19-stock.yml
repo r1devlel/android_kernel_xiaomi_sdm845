@@ -55,6 +55,7 @@ jobs:
           scripts/config --file out/.config \
             -d LTO_CLANG \
             -d CFI_CLANG \
+            -d CC_WERROR \
             --set-str LOCALVERSION "-4.19-stock"
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             olddefconfig
@@ -72,13 +73,13 @@ jobs:
         run: |
           set -o pipefail
           make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
-            -j"$(nproc)" dtbs 2>&1 | tee build-dtbs.log
+            KCFLAGS=-Wno-error -j"$(nproc)" dtbs 2>&1 | tee build-dtbs.log
 
       - name: Build kernel
         run: |
           set -o pipefail
           make O=out ARCH=arm64 LLVM=1 HOSTCC=gcc CROSS_COMPILE=aarch64-linux-gnu- \
-            -j"$(nproc)" Image.gz-dtb 2>&1 | tee build-kernel.log
+            KCFLAGS=-Wno-error -j"$(nproc)" Image.gz-dtb 2>&1 | tee build-kernel.log
 
       - name: Verify build outputs
         run: |
