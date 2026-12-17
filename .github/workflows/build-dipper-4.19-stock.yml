@@ -92,7 +92,30 @@ jobs:
         run: |
           set -euxo pipefail
           test -s out/arch/arm64/boot/Image.gz-dtb
-          test "$(find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' | wc -l)" -ge 12
+          test -s out/arch/arm64/boot/Image.gz
+          test -s arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
+          printf '%s  %s\n' \
+            '54c537e294bc5f3f238db98dae253a53f22389a791d1c29adf7785debfb5a3e1' \
+            'arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          image_gz = Path("out/arch/arm64/boot/Image.gz").read_bytes()
+          dtb = Path("arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb").read_bytes()
+          combined = Path("out/arch/arm64/boot/Image.gz-dtb").read_bytes()
+          assert combined == image_gz + dtb, "Image.gz-dtb is not Image.gz + ZC DTB"
+          offset = 0
+          count = 0
+          while offset < len(dtb):
+              assert dtb[offset:offset + 4] == b"\xd0\x0d\xfe\xed", f"bad FDT magic at {offset}"
+              size = int.from_bytes(dtb[offset + 4:offset + 8], "big")
+              assert size >= 40 and offset + size <= len(dtb), f"bad FDT size at {offset}"
+              offset += size
+              count += 1
+          assert offset == len(dtb) and count == 12, (offset, len(dtb), count)
+          print(f"verified appended ZC DTB: {len(dtb)} bytes, {count} FDTs")
+          PY
+          ! strings arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb | grep -q 'ramoops@b0000000'
+          ! strings out/arch/arm64/boot/Image.gz-dtb | grep -q 'ramoops@b0000000'
           grep -q '^CONFIG_PSTORE_RAM=y' out/.config
           ! grep -q '^CONFIG_RELR=y' out/.config
           ! grep -q '^CONFIG_SHADOW_CALL_STACK=y' out/.config
@@ -100,16 +123,8 @@ jobs:
           ! grep -q '^CONFIG_RD_LZ4=y' out/.config
           ! grep -q '^CONFIG_INITRAMFS_IGNORE_SKIP_FLAG=y' out/.config
           grep -q '^CONFIG_LOCALVERSION="-4.19-stock-safe"' out/.config
-          for dtb in out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb; do
-            strings "$dtb" | grep -q 'ramoops@b0000000' || {
-              echo "missing ramoops node: $dtb"
-              exit 1
-            }
-          done
-          strings out/arch/arm64/boot/Image.gz-dtb | grep -q 'ramoops@b0000000'
           cp out/.config config-4.19-stock.txt
-          ls -lh out/arch/arm64/boot/Image.gz-dtb
-          find out/arch/arm64/boot/dts/xiaomi/dipper -name '*.dtb' -printf '%f\n' | sort
+          ls -lh out/arch/arm64/boot/Image.gz out/arch/arm64/boot/Image.gz-dtb
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
@@ -117,7 +132,8 @@ jobs:
           name: dipper-4.19.325-stock
           path: |
             out/arch/arm64/boot/Image.gz-dtb
-            out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
+            out/arch/arm64/boot/Image.gz
+            arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
             out/.config
             config-4.19-stock.txt
             build-dtbs.log

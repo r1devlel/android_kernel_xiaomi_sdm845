@@ -28,6 +28,13 @@ DTB_LIST := $(dtb-y)
 endif
 DTB_OBJS := $(shell find $(obj)/dts/ -name \*.dtb)
 
+# Dipper stock: append the known-good ZC concatenated DTB blob (12 FDTs)
+# instead of generated DTBs so packaged kernels match the boot-tested
+# own-kernel + ZC-DTB pairing.
+ifeq ($(CONFIG_MACH_XIAOMI_E1N),y)
+DTB_OBJS := $(srctree)/arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
+endif
+
 # Add RTIC DTB to the DTB list if RTIC MPGen is enabled
 # Note, we keep this for compatibility with
 # BUILD_ARM64_APPENDED_DTB_IMAGE targets.
