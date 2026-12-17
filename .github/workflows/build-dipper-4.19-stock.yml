@@ -50,20 +50,15 @@ jobs:
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/xiaomi/sdm845-common.config \
             arch/arm64/configs/vendor/xiaomi/dipper.config
-          # First stock boot test: keep the old kernel simple; disable
-          # LTO/CFI so the build does not depend on an exact old Clang.
-          # Match the options that both known-booting 4.19 kernels
-          # (ZC and Oblivion) keep disabled: RELR, SCS, KFENCE, RD_LZ4.
+          # Keep the older-toolchain workarounds: disable LTO/CFI and
+          # warnings-as-errors so Ubuntu Clang 18 can build the 4.19 tree.
+          # Restore the stock 4.19 options (RELR, SCS, KFENCE, RD_LZ4,
+          # INITRAMFS_IGNORE_SKIP_FLAG) now that the bad DTB is removed.
           scripts/config --file out/.config \
             -d LTO_CLANG \
             -d CFI_CLANG \
             -d CC_WERROR \
-            -d RELR \
-            -d SHADOW_CALL_STACK \
-            -d KFENCE \
-            -d INITRAMFS_IGNORE_SKIP_FLAG \
-            -d RD_LZ4 \
-            --set-str LOCALVERSION "-4.19-stock-safe"
+            --set-str LOCALVERSION "-4.19-stock"
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             olddefconfig
 
@@ -73,6 +68,8 @@ jobs:
 
           echo "--- key config ---"
           grep -E '^CONFIG_(MACH_XIAOMI_E1N|MACH_XIAOMI_SDM845|PSTORE_RAM|QCA_CLD_WLAN|TOUCHSCREEN_ST_FTS_V521|BUILD_ARM64_APPENDED_DTB_IMAGE)=' out/.config || true
+          echo "--- restored options ---"
+          grep -E '^CONFIG_(RELR|SHADOW_CALL_STACK|KFENCE|RD_LZ4|INITRAMFS_IGNORE_SKIP_FLAG)=' out/.config || true
           echo "--- LTO/CFI ---"
           grep -E '^CONFIG_(LTO|CFI)' out/.config || true
 
@@ -117,12 +114,15 @@ jobs:
           ! strings arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb | grep -q 'ramoops@b0000000'
           ! strings out/arch/arm64/boot/Image.gz-dtb | grep -q 'ramoops@b0000000'
           grep -q '^CONFIG_PSTORE_RAM=y' out/.config
-          ! grep -q '^CONFIG_RELR=y' out/.config
-          ! grep -q '^CONFIG_SHADOW_CALL_STACK=y' out/.config
-          ! grep -q '^CONFIG_KFENCE=y' out/.config
-          ! grep -q '^CONFIG_RD_LZ4=y' out/.config
-          ! grep -q '^CONFIG_INITRAMFS_IGNORE_SKIP_FLAG=y' out/.config
-          grep -q '^CONFIG_LOCALVERSION="-4.19-stock-safe"' out/.config
+          grep -q '^CONFIG_RELR=y' out/.config
+          grep -q '^CONFIG_SHADOW_CALL_STACK=y' out/.config
+          grep -q '^CONFIG_KFENCE=y' out/.config
+          grep -q '^CONFIG_RD_LZ4=y' out/.config
+          grep -q '^CONFIG_INITRAMFS_IGNORE_SKIP_FLAG=y' out/.config
+          ! grep -q '^CONFIG_LTO_CLANG=y' out/.config
+          ! grep -q '^CONFIG_CFI_CLANG=y' out/.config
+          ! grep -q '^CONFIG_CC_WERROR=y' out/.config
+          grep -q '^CONFIG_LOCALVERSION="-4.19-stock"' out/.config
           cp out/.config config-4.19-stock.txt
           ls -lh out/arch/arm64/boot/Image.gz out/arch/arm64/boot/Image.gz-dtb
 
