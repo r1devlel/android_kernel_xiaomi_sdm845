@@ -28,11 +28,22 @@ DTB_LIST := $(dtb-y)
 endif
 DTB_OBJS := $(shell find $(obj)/dts/ -name \*.dtb)
 
-# Dipper stock: append the known-good ZC concatenated DTB blob (12 FDTs)
-# instead of generated DTBs so packaged kernels match the boot-tested
-# own-kernel + ZC-DTB pairing.
+# Dipper stock: keep generated DTBs in the same 12-FDT order as the
+# boot-tested ZC DTB blob so Image.gz-dtb stays byte-identical while
+# being built from the decompiled DTS sources in arch/arm64/boot/dts.
 ifeq ($(CONFIG_MACH_XIAOMI_E1N),y)
-DTB_OBJS := $(srctree)/arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
+DTB_OBJS := $(obj)/dts/xiaomi/dipper/dipper-p1-v2.1-gb.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p1.1-v2.1.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p1-v2-gb.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p2-v2.1.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p1-v2-cn.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p2-v2.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p1-v2.1-cn.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p0-v2.1.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-mp-v2.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-mp-v2.1.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p0-v2.dtb \
+	$(obj)/dts/xiaomi/dipper/dipper-p1.1-v2.dtb
 endif
 
 # Add RTIC DTB to the DTB list if RTIC MPGen is enabled

@@ -90,16 +90,34 @@ jobs:
           set -euxo pipefail
           test -s out/arch/arm64/boot/Image.gz-dtb
           test -s out/arch/arm64/boot/Image.gz
-          test -s arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
-          printf '%s  %s\n' \
-            '54c537e294bc5f3f238db98dae253a53f22389a791d1c29adf7785debfb5a3e1' \
-            'arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb' | sha256sum -c -
           python3 - <<'PY'
+          import hashlib
           from pathlib import Path
+
           image_gz = Path("out/arch/arm64/boot/Image.gz").read_bytes()
-          dtb = Path("arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb").read_bytes()
           combined = Path("out/arch/arm64/boot/Image.gz-dtb").read_bytes()
-          assert combined == image_gz + dtb, "Image.gz-dtb is not Image.gz + ZC DTB"
+          assert combined.startswith(image_gz), "Image.gz-dtb does not start with Image.gz"
+          dtb = combined[len(image_gz):]
+          expected_sha256 = "54c537e294bc5f3f238db98dae253a53f22389a791d1c29adf7785debfb5a3e1"
+          assert len(dtb) == 5432398, len(dtb)
+          assert hashlib.sha256(dtb).hexdigest() == expected_sha256, "appended DTB differs from boot-tested ZC blob"
+          order = [
+              "dipper-p1-v2.1-gb",
+              "dipper-p1.1-v2.1",
+              "dipper-p1-v2-gb",
+              "dipper-p2-v2.1",
+              "dipper-p1-v2-cn",
+              "dipper-p2-v2",
+              "dipper-p1-v2.1-cn",
+              "dipper-p0-v2.1",
+              "dipper-mp-v2",
+              "dipper-mp-v2.1",
+              "dipper-p0-v2",
+              "dipper-p1.1-v2",
+          ]
+          dtb_dir = Path("out/arch/arm64/boot/dts/xiaomi/dipper")
+          generated = b"".join((dtb_dir / f"{name}.dtb").read_bytes() for name in order)
+          assert generated == dtb, "generated DTBs do not reproduce boot-tested ZC blob"
           offset = 0
           count = 0
           while offset < len(dtb):
@@ -109,9 +127,8 @@ jobs:
               offset += size
               count += 1
           assert offset == len(dtb) and count == 12, (offset, len(dtb), count)
-          print(f"verified appended ZC DTB: {len(dtb)} bytes, {count} FDTs")
+          print(f"verified appended DTB from generated DTS: {len(dtb)} bytes, {count} FDTs, sha256 {expected_sha256}")
           PY
-          ! strings arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb | grep -q 'ramoops@b0000000'
           ! strings out/arch/arm64/boot/Image.gz-dtb | grep -q 'ramoops@b0000000'
           grep -q '^CONFIG_PSTORE_RAM=y' out/.config
           grep -q '^CONFIG_RELR=y' out/.config
@@ -133,7 +150,7 @@ jobs:
           path: |
             out/arch/arm64/boot/Image.gz-dtb
             out/arch/arm64/boot/Image.gz
-            arch/arm64/boot/dts/xiaomi/dipper/dipper-zc.dtb
+            out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
             out/.config
             config-4.19-stock.txt
             build-dtbs.log
