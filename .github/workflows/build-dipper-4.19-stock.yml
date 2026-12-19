@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - dipper-4.19-stock
+      - dipper-4.19-stock-ufsmq-test-20261220
   workflow_dispatch:
 
 permissions:

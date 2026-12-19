@@ -549,6 +549,12 @@ int ufshcd_pltfrm_init(struct platform_device *pdev,
 
 	pm_runtime_set_active(&pdev->dev);
 	pm_runtime_enable(&pdev->dev);
+	/*
+	 * EXPERIMENTAL dipper test: UFS blk-mq on 4.19 is not runtime-PM safe.
+	 * Keep runtime PM forbidden until a proper blk-mq runtime-PM backport is
+	 * available.
+	 */
+	pm_runtime_forbid(&pdev->dev);
 
 	return 0;
 

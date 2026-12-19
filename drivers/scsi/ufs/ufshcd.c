@@ -10964,10 +10964,11 @@ int ufshcd_alloc_host(struct device *dev, struct ufs_hba **hba_handle)
 	}
 
 	/*
-	 * Do not use blk-mq at this time because blk-mq does not support
-	 * runtime pm.
+	 * EXPERIMENTAL dipper test: enable blk-mq for UFS.
+	 * Runtime PM is forbidden in ufshcd_pltfrm_init() while this is enabled,
+	 * because the 4.19 blk-mq path is not runtime-PM safe.
 	 */
-	host->use_blk_mq = false;
+	host->use_blk_mq = true;
 
 	hba = shost_priv(host);
 	hba->host = host;
