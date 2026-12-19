@@ -2488,8 +2488,13 @@ static int msm_geni_serial_port_setup(struct uart_port *uport)
 	set_rfr_wm(msm_port);
 	geni_write_reg_nolog(rxstale, uport->membase, SE_UART_RX_STALE_CNT);
 	if (!uart_console(uport)) {
-		/* For now only assume FIFO mode. */
-		msm_port->xfer_mode = SE_DMA;
+		/*
+		 * Keep the HS UART in FIFO mode. The SE_DMA RX path corrupts
+		 * the HCI event following the QCA 3.2 Mbps baud switch on the
+		 * 4.19 GENI driver; FIFO mode completes firmware download and
+		 * keeps the Bluetooth link stable.
+		 */
+		msm_port->xfer_mode = FIFO_MODE;
 		se_config_packing(uport->membase, 8, 4, false);
 		if (!msm_port->rx_fifo) {
 			ret = -ENOMEM;
