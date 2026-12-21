@@ -5,6 +5,7 @@ on:
     branches:
       - dipper-4.19-stock
       - dipper-4.19-stock-ufsmq-test-20261220
+      - dipper-4.19-ufsmq-mvp-r1dev
   workflow_dispatch:
 
 permissions:
@@ -59,7 +60,15 @@ jobs:
             -d LTO_CLANG \
             -d CFI_CLANG \
             -d CC_WERROR \
-            --set-str LOCALVERSION "-4.19-stock"
+            --set-str LOCALVERSION "-MVP_r1dev" \
+            -e TCP_CONG_ADVANCED \
+            -e TCP_CONG_CUBIC \
+            -e TCP_CONG_BBR \
+            -e DEFAULT_BBR \
+            -d DEFAULT_CUBIC \
+            -e NET_SCH_FQ \
+            -e NET_SCH_FQ_CODEL \
+            -e NET_SCH_CAKE
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             olddefconfig
 
@@ -140,20 +149,27 @@ jobs:
           ! grep -q '^CONFIG_LTO_CLANG=y' out/.config
           ! grep -q '^CONFIG_CFI_CLANG=y' out/.config
           ! grep -q '^CONFIG_CC_WERROR=y' out/.config
-          grep -q '^CONFIG_LOCALVERSION="-4.19-stock"' out/.config
-          cp out/.config config-4.19-stock.txt
+          grep -q '^CONFIG_LOCALVERSION="-MVP_r1dev"' out/.config
+          grep -q '^CONFIG_TCP_CONG_ADVANCED=y' out/.config
+          grep -q '^CONFIG_TCP_CONG_BBR=y' out/.config
+          grep -q '^CONFIG_TCP_CONG_CUBIC=y' out/.config
+          grep -q '^CONFIG_DEFAULT_TCP_CONG="bbr"' out/.config
+          grep -q '^CONFIG_NET_SCH_FQ=y' out/.config
+          grep -q '^CONFIG_NET_SCH_FQ_CODEL=y' out/.config
+          grep -q '^CONFIG_NET_SCH_CAKE=y' out/.config
+          cp out/.config config-MVP_r1dev.txt
           ls -lh out/arch/arm64/boot/Image.gz out/arch/arm64/boot/Image.gz-dtb
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dipper-4.19.325-stock
+          name: dipper-4.19.325-MVP_r1dev
           path: |
             out/arch/arm64/boot/Image.gz-dtb
             out/arch/arm64/boot/Image.gz
             out/arch/arm64/boot/dts/xiaomi/dipper/*.dtb
             out/.config
-            config-4.19-stock.txt
+            config-MVP_r1dev.txt
             build-dtbs.log
             build-kernel.log
           if-no-files-found: error
