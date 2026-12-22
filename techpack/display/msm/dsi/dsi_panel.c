@@ -1026,6 +1026,10 @@ int dsi_panel_enable_doze_backlight(struct dsi_panel *panel, u32 bl_lvl)
 		rc = dsi_panel_update_backlight(panel, bl_lvl);
 	}
 
+	pr_info("[%s] doze backlight write lvl:%u variable:%d remap:%d rc:%d\n",
+		panel->name, bl_lvl, bl->doze_brightness_varible_flag,
+		bl->bl_remap_flag, rc);
+
 	panel->last_bl_lvl = bl_lvl;
 	if (!bl_lvl && panel->hist_bl_offset)
 		panel->hist_bl_offset = 0;
@@ -2948,8 +2952,8 @@ static int dsi_panel_parse_bl_config(struct dsi_panel *panel)
 	panel->bl_config.bl_remap_flag = utils->read_bool(utils->data,
 						"qcom,mdss-brightness-remap");
 
-	panel->bl_config.doze_brightness_varible_flag = utils->read_u32(utils->data,
-						"qcom,mdss-doze-brightness-variable", &val);
+	panel->bl_config.doze_brightness_varible_flag = utils->read_bool(utils->data,
+						"qcom,mdss-doze-brightness-variable");
 #endif
 
 	rc = utils->read_u32(utils->data, "qcom,mdss-brightness-max-level",
