@@ -535,11 +535,14 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 	}
 	mutex_lock(&q->lock);
 
-	if ((inst->out_flush && b->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) || inst->in_flush) {
+	if ((inst->out_flush && b->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) ||
+			inst->in_flush) {
 		dprintk(VIDC_ERR,
-			"%s: %x: in flush, discarding qbuf, type %u, index %u\n",
-			__func__, hash32_ptr(inst->session), b->type, b->index);
-		return -EINVAL;
+			"%s: %x: in flush (in_flush %d, out_flush %d), discarding qbuf, type %u, index %u\n",
+			__func__, hash32_ptr(inst->session),
+			inst->in_flush, inst->out_flush, b->type, b->index);
+		rc = -EINVAL;
+		goto unlock;
 	}
 
 	for (i = 0; i < b->length; i++) {
@@ -570,6 +573,7 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 	if (rc)
 		dprintk(VIDC_ERR, "Failed to qbuf, %d\n", rc);
 
+unlock:
 	mutex_unlock(&q->lock);
 	return rc;
 }
